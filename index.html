@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebSentinel — Vulnerability Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0e;
+    --bg2: #080f15;
+    --surface: #0d1922;
+    --surface2: #101f2d;
+    --border: #1a3a50;
+    --border2: #0f2535;
+    --accent: #00d4ff;
+    --accent2: #0099cc;
+    --green: #00ff9d;
+    --red: #ff2d55;
+    --orange: #ff9500;
+    --yellow: #ffd60a;
+    --purple: #bf5af2;
+    --text: #c8e8f0;
+    --text2: #6a9fb5;
+    --text3: #3a6880;
+    --mono: 'Share Tech Mono', monospace;
+    --display: 'Orbitron', sans-serif;
+    --body: 'Rajdhani', sans-serif;
+    --glow: 0 0 20px rgba(0, 212, 255, 0.3);
+    --glow-green: 0 0 20px rgba(0, 255, 157, 0.3);
+    --glow-red: 0 0 20px rgba(255, 45, 85, 0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* GRID BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* SCAN LINE EFFECT */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scanline 4s linear infinite;
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0.4;
+  }
+
+  @keyframes scanline {
+    0% { top: 0; }
+    100% { top: 100vh; }
+  }
+
+  /* LAYOUT */
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 0;
+    background: linear-gradient(180deg, rgba(0,212,255,0.04) 0%, transparent 100%);
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 44px;
+    height: 44px;
+    border: 2px solid var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    background: rgba(0,212,255,0.05);
+    box-shadow: var(--glow);
+    font-size: 18px;
+    animation: pulse-icon 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-icon {
+    0%, 100% { box-shadow: 0 0 10px rgba(0,212,255,0.3); }
+    50% { box-shadow: 0 0 30px rgba(0,212,255,0.7), 0 0 50px rgba(0,212,255,0.2); }
+  }
+
+  .logo-text {
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-shadow: 0 0 20px rgba(0,212,255,0.5);
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 4px;
+    margin-top: 2px;
+  }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* HERO / SCAN INPUT */
+  .hero {
+    padding: 60px 0 40px;
+    text-align: center;
+  }
+
+  .hero-eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 6px;
+    margin-bottom: 16px;
+    opacity: 0.7;
+  }
+
+  .hero-title {
+    font-family: var(--display);
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--green) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-sub {
+    font-size: 16px;
+    color: var(--text2);
+    margin-bottom: 40px;
+    font-weight: 300;
+    letter-spacing: 1px;
+  }
+
+  /* SCAN FORM */
+  .scan-form {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  .input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+
+  .input-wrapper:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), var(--glow);
+  }
+
+  .input-prefix {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    padding: 0 16px;
+    opacity: 0.6;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .url-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 15px;
+    padding: 18px 0;
+    caret-color: var(--accent);
+  }
+
+  .url-input::placeholder {
+    color: var(--text3);
+  }
+
+  .scan-btn {
+    background: var(--accent);
+    border: none;
+    color: #000;
+    font-family: var(--display);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 18px 28px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .scan-btn:hover:not(:disabled) {
+    background: #fff;
+    box-shadow: var(--glow);
+  }
+
+  .scan-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* FEATURE TAGS */
+  .feature-tags {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    border: 1px solid var(--border);
+    padding: 4px 12px;
+    border-radius: 2px;
+    letter-spacing: 1px;
+  }
+
+  /* PROGRESS */
+  #progress-section {
+    display: none;
+    max-width: 680px;
+    margin: 32px auto 0;
+  }
+
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  .progress-bar-outer {
+    height: 3px;
+    background: var(--surface);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar-inner {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent), var(--green));
+    width: 0%;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .progress-steps {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .progress-step {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border: 1px solid var(--border2);
+    border-radius: 2px;
+    color: var(--text3);
+    transition: all 0.3s;
+  }
+
+  .progress-step.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    box-shadow: 0 0 8px rgba(0,212,255,0.2);
+  }
+
+  .progress-step.done {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(0,255,157,0.06);
+  }
+
+  /* RESULTS */
+  #results {
+    display: none;
+    padding-bottom: 80px;
+  }
+
+  .results-header {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 0;
+    margin-bottom: 32px;
+    background: linear-gradient(180deg, rgba(0,212,255,0.02) 0%, transparent 100%);
+  }
+
+  .results-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .result-url {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--accent);
+  }
+
+  .result-timestamp {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  /* SCORE CARD */
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 24px;
+    margin-bottom: 32px;
+  }
+
+  @media (max-width: 800px) {
+    .dashboard-grid { grid-template-columns: 1fr; }
+  }
+
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .score-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(0,212,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .score-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+
+  .score-ring {
+    position: relative;
+    width: 140px;
+    height: 140px;
+  }
+
+  .score-ring svg {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+  }
+
+  .score-ring-bg {
+    fill: none;
+    stroke: var(--surface2);
+    stroke-width: 8;
+  }
+
+  .score-ring-fill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .score-number {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--display);
+  }
+
+  .score-value {
+    font-size: 36px;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .score-max {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  .grade-badge {
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 900;
+    width: 52px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+  }
+
+  /* SUMMARY STATS */
+  .stats-grid {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 24px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 16px;
+    align-content: center;
+  }
+
+  .stat-item {
+    text-align: center;
+  }
+
+  .stat-count {
+    font-family: var(--display);
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    opacity: 0.7;
+  }
+
+  .risk-critical { color: var(--red); }
+  .risk-high { color: var(--orange); }
+  .risk-medium { color: var(--yellow); }
+  .risk-low { color: var(--green); }
+  .risk-info { color: var(--accent); }
+
+  /* FINDINGS */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: var(--display);
+    font-size: 14px;
+    letter-spacing: 3px;
+    color: var(--text2);
+  }
+
+  .section-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .section-count {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .findings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .finding-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: 0 4px 4px 0;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .finding-card:hover {
+    border-color: var(--border);
+    transform: translateX(2px);
+  }
+
+  .finding-card[data-risk="CRITICAL"] { border-left-color: var(--red); }
+  .finding-card[data-risk="HIGH"] { border-left-color: var(--orange); }
+  .finding-card[data-risk="MEDIUM"] { border-left-color: var(--yellow); }
+  .finding-card[data-risk="LOW"] { border-left-color: var(--green); }
+  .finding-card[data-risk="INFO"] { border-left-color: var(--accent); }
+
+  .finding-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    gap: 12px;
+  }
+
+  .finding-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .risk-pill {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .pill-CRITICAL { background: rgba(255,45,85,0.15); color: var(--red); border: 1px solid rgba(255,45,85,0.4); }
+  .pill-HIGH { background: rgba(255,149,0,0.15); color: var(--orange); border: 1px solid rgba(255,149,0,0.4); }
+  .pill-MEDIUM { background: rgba(255,214,10,0.1); color: var(--yellow); border: 1px solid rgba(255,214,10,0.3); }
+  .pill-LOW { background: rgba(0,255,157,0.08); color: var(--green); border: 1px solid rgba(0,255,157,0.3); }
+  .pill-INFO { background: rgba(0,212,255,0.08); color: var(--accent); border: 1px solid rgba(0,212,255,0.3); }
+
+  .finding-title {
+    font-family: var(--body);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .finding-category {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .finding-toggle {
+    color: var(--text3);
+    font-size: 14px;
+    transition: transform 0.3s;
+    flex-shrink: 0;
+  }
+
+  .finding-card.expanded .finding-toggle {
+    transform: rotate(180deg);
+  }
+
+  .finding-body {
+    display: none;
+    padding: 0 18px 18px;
+    border-top: 1px solid var(--border2);
+    background: rgba(0,0,0,0.2);
+  }
+
+  .finding-card.expanded .finding-body {
+    display: block;
+  }
+
+  .finding-desc {
+    font-size: 14px;
+    color: var(--text2);
+    margin: 14px 0 10px;
+    line-height: 1.6;
+  }
+
+  .finding-details-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+
+  .detail-item {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    padding: 5px 10px;
+    background: rgba(0,0,0,0.3);
+    border-left: 2px solid var(--border);
+    margin-bottom: 4px;
+    word-break: break-all;
+  }
+
+  .rec-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: rgba(0,255,157,0.04);
+    border: 1px solid rgba(0,255,157,0.2);
+    border-radius: 3px;
+  }
+
+  .rec-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--green);
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+
+  .rec-text {
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.5;
+  }
+
+  /* FILTER BAR */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .filter-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 2px;
+    margin-right: 4px;
+  }
+
+  .filter-btn {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+    letter-spacing: 1px;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+  }
+
+  /* ALL CLEAR */
+  .all-clear {
+    text-align: center;
+    padding: 60px 40px;
+    background: var(--surface);
+    border: 1px solid rgba(0,255,157,0.3);
+    border-radius: 4px;
+    box-shadow: 0 0 40px rgba(0,255,157,0.05);
+  }
+
+  .all-clear-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+  }
+
+  .all-clear-title {
+    font-family: var(--display);
+    font-size: 20px;
+    color: var(--green);
+    letter-spacing: 3px;
+    margin-bottom: 10px;
+  }
+
+  .all-clear-sub {
+    font-size: 14px;
+    color: var(--text2);
+  }
+
+  /* DISCLAIMER */
+  .disclaimer {
+    text-align: center;
+    margin-top: 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    padding: 12px;
+    border-top: 1px solid var(--border2);
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--red);
+    padding: 14px 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    border-radius: 4px;
+    max-width: 400px;
+    z-index: 1000;
+    display: none;
+    animation: slide-in 0.3s ease;
+  }
+
+  @keyframes slide-in {
+    from { transform: translateX(100px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  /* OPEN PORTS TABLE */
+  .ports-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .port-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    color: var(--text2);
+  }
+
+  .port-chip.danger {
+    border-color: rgba(255,45,85,0.4);
+    color: var(--red);
+    background: rgba(255,45,85,0.08);
+  }
+
+  .port-chip.safe {
+    border-color: rgba(0,255,157,0.3);
+    color: var(--green);
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .hero { padding: 40px 0 30px; }
+    .finding-header { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">🛡</div>
+        <div>
+          <div class="logo-text">WEBSENTINEL</div>
+          <div class="logo-sub">SECURITY SCANNER v1.0</div>
+        </div>
+      </div>
+      <div class="header-status">
+        <div class="status-dot"></div>
+        <span>OWASP TOP 10 ENGINE READY</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+
+    <!-- HERO -->
+    <div class="hero">
+      <div class="hero-eyebrow">[ PENETRATION TESTING TOOLKIT ]</div>
+      <h1 class="hero-title">DETECT VULNERABILITIES<br>BEFORE ATTACKERS DO</h1>
+      <p class="hero-sub">Automated OWASP-based security analysis for any web target</p>
+
+      <div class="scan-form">
+        <div class="input-wrapper">
+          <span class="input-prefix">TARGET://</span>
+          <input
+            type="text"
+            id="urlInput"
+            class="url-input"
+            placeholder="example.com or https://example.com"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="scan-btn" id="scanBtn" onclick="startScan()">
+            SCAN ▶
+          </button>
+        </div>
+
+        <div class="feature-tags">
+          <span class="tag">SSL/TLS AUDIT</span>
+          <span class="tag">SECURITY HEADERS</span>
+          <span class="tag">PORT SCAN</span>
+          <span class="tag">SQL PATTERNS</span>
+          <span class="tag">XSS DETECTION</span>
+          <span class="tag">INFO DISCLOSURE</span>
+          <span class="tag">DIRECTORY EXPOSURE</span>
+          <span class="tag">COOKIE AUDIT</span>
+        </div>
+      </div>
+
+      <!-- PROGRESS -->
+      <div id="progress-section">
+        <div class="progress-header">
+          <span id="progressLabel">Initializing scan...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar-outer">
+          <div class="progress-bar-inner" id="progressBar"></div>
+        </div>
+        <div class="progress-steps" id="progressSteps"></div>
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="results">
+      <div class="results-header">
+        <div class="results-meta">
+          <div>
+            <div class="result-url" id="resultUrl"></div>
+            <div class="result-timestamp" id="resultMeta"></div>
+          </div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text3)" id="resultDuration"></div>
+        </div>
+      </div>
+
+      <!-- DASHBOARD -->
+      <div class="dashboard-grid">
+        <!-- Score Card -->
+        <div class="score-card">
+          <div class="score-label">SECURITY SCORE</div>
+          <div class="score-ring">
+            <svg viewBox="0 0 140 140">
+              <circle class="score-ring-bg" cx="70" cy="70" r="56"/>
+              <circle class="score-ring-fill" id="scoreRingFill" cx="70" cy="70" r="56"
+                stroke-dasharray="351.86"
+                stroke-dashoffset="351.86"/>
+            </svg>
+            <div class="score-number">
+              <div class="score-value" id="scoreValue">—</div>
+              <div class="score-max">/100</div>
+            </div>
+          </div>
+          <div class="grade-badge" id="gradeBadge">—</div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-item">
+            <div class="stat-count risk-critical" id="statCritical">0</div>
+            <div class="stat-label risk-critical">CRITICAL</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-count risk-high" id="statHigh">0</div>
+            <div class="stat-label risk-high">HIGH</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-count risk-medium" id="statMedium">0</div>
+            <div class="stat-label risk-medium">MEDIUM</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-count risk-low" id="statLow">0</div>
+            <div class="stat-label risk-low">LOW</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-count risk-info" id="statInfo">0</div>
+            <div class="stat-label risk-info">INFO</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-count" style="color:var(--text2)" id="statTotal">0</div>
+            <div class="stat-label" style="color:var(--text3)">TOTAL</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FINDINGS -->
+      <div class="section-header">
+        <div class="section-title">VULNERABILITY FINDINGS</div>
+        <div class="section-line"></div>
+        <div class="section-count" id="findingCount"></div>
+      </div>
+
+      <div class="filter-bar" id="filterBar">
+        <span class="filter-label">FILTER:</span>
+        <button class="filter-btn active" onclick="filterFindings('ALL', this)">ALL</button>
+        <button class="filter-btn" onclick="filterFindings('CRITICAL', this)">CRITICAL</button>
+        <button class="filter-btn" onclick="filterFindings('HIGH', this)">HIGH</button>
+        <button class="filter-btn" onclick="filterFindings('MEDIUM', this)">MEDIUM</button>
+        <button class="filter-btn" onclick="filterFindings('LOW', this)">LOW</button>
+        <button class="filter-btn" onclick="filterFindings('INFO', this)">INFO</button>
+      </div>
+
+      <div class="findings-list" id="findingsList"></div>
+
+      <div class="disclaimer">
+        ⚠ FOR EDUCATIONAL PURPOSES ONLY — Only scan websites you own or have explicit permission to test.
+        Unauthorized scanning may violate laws including the Computer Fraud and Abuse Act (CFAA).
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const SCAN_STEPS = [
+    'HTTPS/SSL', 'Headers', 'Cookies', 'XSS Scan',
+    'SQL Patterns', 'Ports', 'Directories', 'Info Leaks'
+  ];
+
+  let currentFindings = [];
+  let scanInterval = null;
+
+  async function startScan() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) { showToast('Please enter a target URL'); return; }
+
+    const btn = document.getElementById('scanBtn');
+    btn.disabled = true;
+    btn.textContent = 'SCANNING...';
+
+    document.getElementById('results').style.display = 'none';
+    startProgressAnimation();
+
+    try {
+      const res = await fetch('/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const data = await res.json();
+
+      stopProgressAnimation(true);
+      setTimeout(() => renderResults(data), 400);
+
+    } catch (err) {
+      stopProgressAnimation(false);
+      showToast('Scan failed: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'SCAN ▶';
+    }
+  }
+
+  function startProgressAnimation() {
+    const section = document.getElementById('progress-section');
+    const stepsEl = document.getElementById('progressSteps');
+    section.style.display = 'block';
+
+    stepsEl.innerHTML = SCAN_STEPS.map((s, i) =>
+      `<span class="progress-step" id="step-${i}">${s}</span>`
+    ).join('');
+
+    let step = 0;
+    const pct = document.getElementById('progressPct');
+    const bar = document.getElementById('progressBar');
+    const label = document.getElementById('progressLabel');
+
+    scanInterval = setInterval(() => {
+      if (step < SCAN_STEPS.length) {
+        if (step > 0) document.getElementById(`step-${step-1}`).className = 'progress-step done';
+        document.getElementById(`step-${step}`).className = 'progress-step active';
+        label.textContent = `Running: ${SCAN_STEPS[step]}...`;
+        step++;
+        const progress = Math.round((step / SCAN_STEPS.length) * 85);
+        bar.style.width = progress + '%';
+        pct.textContent = progress + '%';
+      }
+    }, 1100);
+  }
+
+  function stopProgressAnimation(success) {
+    if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
+    document.querySelectorAll('.progress-step').forEach(el => {
+      el.className = 'progress-step done';
+    });
+    document.getElementById('progressBar').style.width = '100%';
+    document.getElementById('progressPct').textContent = '100%';
+    document.getElementById('progressLabel').textContent = success ? 'Scan complete!' : 'Scan failed';
+    setTimeout(() => {
+      document.getElementById('progress-section').style.display = 'none';
+    }, 800);
+  }
+
+  function renderResults(data) {
+    currentFindings = data.findings || [];
+    const results = document.getElementById('results');
+    results.style.display = 'block';
+
+    // Meta
+    document.getElementById('resultUrl').textContent = '⊕ ' + data.url;
+    document.getElementById('resultMeta').textContent =
+      `Scanned: ${data.scan_time} · HTTP ${data.status_code || '?'} · Response: ${data.response_time || '?'}ms`;
+    document.getElementById('resultDuration').textContent =
+      `⏱ ${data.duration}s · ${(data.checks_run || []).length} checks run`;
+
+    // Score
+    const score = data.score || 0;
+    const grade = data.grade || 'F';
+    document.getElementById('scoreValue').textContent = score;
+
+    const gradeEl = document.getElementById('gradeBadge');
+    gradeEl.textContent = grade;
+    const gradeColors = { A: '#00ff9d', B: '#ffd60a', C: '#ff9500', D: '#ff6b35', F: '#ff2d55' };
+    gradeEl.style.color = gradeColors[grade] || '#fff';
+
+    // Animate ring
+    const circumference = 351.86;
+    const offset = circumference - (score / 100) * circumference;
+    const ring = document.getElementById('scoreRingFill');
+    ring.style.stroke = score >= 75 ? 'var(--green)' : score >= 50 ? 'var(--yellow)' : score >= 25 ? 'var(--orange)' : 'var(--red)';
+    requestAnimationFrame(() => {
+      ring.style.strokeDashoffset = offset;
+    });
+
+    // Stats
+    const s = data.summary || {};
+    document.getElementById('statCritical').textContent = s.CRITICAL || 0;
+    document.getElementById('statHigh').textContent = s.HIGH || 0;
+    document.getElementById('statMedium').textContent = s.MEDIUM || 0;
+    document.getElementById('statLow').textContent = s.LOW || 0;
+    document.getElementById('statInfo').textContent = s.INFO || 0;
+    document.getElementById('statTotal').textContent = currentFindings.length;
+
+    renderFindings(currentFindings);
+
+    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderFindings(findings) {
+    const list = document.getElementById('findingsList');
+    document.getElementById('findingCount').textContent = `${findings.length} ISSUE${findings.length !== 1 ? 'S' : ''} FOUND`;
+
+    if (findings.length === 0) {
+      list.innerHTML = `
+        <div class="all-clear">
+          <div class="all-clear-icon">✓</div>
+          <div class="all-clear-title">NO ISSUES DETECTED</div>
+          <div class="all-clear-sub">This filter shows no matching vulnerabilities.</div>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = findings.map((f, i) => `
+      <div class="finding-card" data-risk="${f.risk}" data-index="${i}" onclick="toggleFinding(this)">
+        <div class="finding-header">
+          <div class="finding-left">
+            <span class="risk-pill pill-${f.risk}">${f.risk}</span>
+            <span class="finding-title">${escapeHtml(f.title)}</span>
+          </div>
+          <span class="finding-category">${escapeHtml(f.category)}</span>
+          <span class="finding-toggle">▾</span>
+        </div>
+        <div class="finding-body">
+          <p class="finding-desc">${escapeHtml(f.description)}</p>
+          ${f.details && f.details.length ? `
+            <div class="finding-details-title">TECHNICAL DETAILS</div>
+            ${f.details.map(d => `<div class="detail-item">→ ${escapeHtml(d)}</div>`).join('')}
+          ` : ''}
+          <div class="rec-box">
+            <div class="rec-label">▲ RECOMMENDATION</div>
+            <div class="rec-text">${escapeHtml(f.recommendation)}</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function toggleFinding(card) {
+    card.classList.toggle('expanded');
+  }
+
+  function filterFindings(risk, btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const filtered = risk === 'ALL'
+      ? currentFindings
+      : currentFindings.filter(f => f.risk === risk);
+    renderFindings(filtered);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = '⚠ ' + msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 5000);
+  }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Allow Enter key to trigger scan
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startScan();
+  });
+</script>
+</body>
+</html>
